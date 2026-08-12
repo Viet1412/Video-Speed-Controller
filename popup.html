@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video Speed Controller</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-card">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="logo">⚡</div>
+        <div>
+          <h1>Speed Controller</h1>
+          <p class="subtitle">Shortcuts & Speed Range</p>
+        </div>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="extensionEnabled" checked>
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <!-- Main Speed Display & Controls -->
+    <section class="speed-display-box">
+      <div class="speed-meta">
+        <span class="label">Current Speed</span>
+        <span class="badge" id="speedBadge">1.00x</span>
+      </div>
+      <div class="speed-actions">
+        <button id="btnDecrease" class="btn btn-secondary" title="Ctrl + Arrow Down">- Step</button>
+        <button id="btnReset" class="btn btn-primary" title="Ctrl + 0">Reset (1.0x)</button>
+        <button id="btnIncrease" class="btn btn-secondary" title="Ctrl + Arrow Up">+ Step</button>
+      </div>
+    </section>
+
+    <!-- Speed Step Selection (0.25, 0.5, 1) -->
+    <section class="section">
+      <label class="section-title">Speed Step Size</label>
+      <p class="section-desc">Speed change per shortcut trigger</p>
+      <div class="step-selector">
+        <button class="step-btn" data-step="0.25">0.25x</button>
+        <button class="step-btn" data-step="0.5">0.50x</button>
+        <button class="step-btn" data-step="1">1.00x</button>
+      </div>
+    </section>
+
+    <!-- Speed Limit Range (Min / Max) -->
+    <section class="section">
+      <label class="section-title">Speed Range Limits</label>
+      <div class="range-inputs">
+        <div class="input-group">
+          <label for="minSpeed">Min Speed</label>
+          <input type="number" id="minSpeed" step="0.05" min="0.1" max="1.0" value="0.25">
+        </div>
+        <span class="range-separator">to</span>
+        <div class="input-group">
+          <label for="maxSpeed">Max Speed</label>
+          <input type="number" id="maxSpeed" step="0.25" min="1.0" max="16.0" value="5.0">
+        </div>
+      </div>
+    </section>
+
+    <!-- Current Site Whitelist Toggle -->
+    <section class="section whitelist-section">
+      <div class="whitelist-row">
+        <div>
+          <label class="section-title" id="siteDomainLabel">Current Site</label>
+          <p class="section-desc" id="siteStatusText">Active on this site</p>
+        </div>
+        <button id="btnToggleSiteWhitelist" class="btn-outline danger">Disable Site</button>
+      </div>
+    </section>
+
+    <!-- Shortcuts Info Box -->
+    <section class="section shortcuts-info">
+      <div class="info-row">
+        <span>⚡ Speed Up:</span> <kbd>Ctrl</kbd> + <kbd>↑</kbd>
+      </div>
+      <div class="info-row">
+        <span>📉 Speed Down:</span> <kbd>Ctrl</kbd> + <kbd>↓</kbd>
+      </div>
+      <div class="info-row">
+        <span>↺ Reset 1x:</span> <kbd>Ctrl</kbd> + <kbd>0</kbd>
+      </div>
+    </section>
+
+    <!-- Footer Links -->
+    <footer class="footer">
+      <span id="savedIndicator" class="saved-msg">✓ Settings saved</span>
+      <a href="#" id="openOptionsLink">More Options →</a>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

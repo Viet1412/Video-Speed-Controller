@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video Speed Controller - Options</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #0F172A;
+      color: #F8FAFC;
+      max-width: 600px;
+      margin: 40px auto;
+      padding: 24px;
+    }
+    .card {
+      background: #1E293B;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+    }
+    h1 {
+      font-size: 22px;
+      margin-bottom: 8px;
+    }
+    p {
+      color: #94A3B8;
+      font-size: 14px;
+      margin-bottom: 20px;
+    }
+    .form-group {
+      margin-bottom: 20px;
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+    textarea, input[type="text"] {
+      width: 100%;
+      background: #0F172A;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px;
+      color: white;
+      font-size: 14px;
+    }
+    .btn {
+      background: #2563EB;
+      color: white;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: #1D4ED8; }
+    .status {
+      margin-left: 12px;
+      font-size: 14px;
+      color: #10B981;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>⚡ Video Speed Controller Settings</h1>
+    <p>Manage whitelisted domains, keyboard shortcuts, and HUD preferences.</p>
+
+    <div class="form-group">
+      <label for="whitelistedDomains">Whitelisted Domains (One per line)</label>
+      <textarea id="whitelistedDomains" rows="5" placeholder="netflix.com&#10;primevideo.com"></textarea>
+    </div>
+
+    <!-- <div class="form-group">
+      <label for="resetShortcut">Speed Reset Shortcut</label>
+      <input type="text" id="resetShortcut" value="Ctrl+0">
+    </div> -->
+
+    <button id="saveBtn" class="btn">Save Preferences</button>
+    <span id="status" class="status"></span>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

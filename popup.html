@@ -17,7 +17,7 @@
           <p class="subtitle">Shortcuts & Speed Range</p>
         </div>
       </div>
-      <label class="toggle-switch">
+      <label class="toggle-switch" title="Global on/off switch (separate from the per-site toggle below)">
         <input type="checkbox" id="extensionEnabled" checked>
         <span class="slider"></span>
       </label>
@@ -63,14 +63,14 @@
       </div>
     </section>
 
-    <!-- Current Site Whitelist Toggle -->
-    <section class="section whitelist-section">
-      <div class="whitelist-row">
+    <!-- Current Site Enable Toggle (opt-in: off by default on every site) -->
+    <section class="section site-toggle-section">
+      <div class="site-toggle-row">
         <div>
           <label class="section-title" id="siteDomainLabel">Current Site</label>
-          <p class="section-desc" id="siteStatusText">Active on this site</p>
+          <p class="section-desc" id="siteStatusText">⛔ Extension Disabled on Site</p>
         </div>
-        <button id="btnToggleSiteWhitelist" class="btn-outline danger">Disable Site</button>
+        <button id="btnToggleSiteEnabled" class="btn-outline">Enable Site</button>
       </div>
     </section>
 

@@ -7,8 +7,12 @@ document.addEventListener('DOMContentLoaded', () => {
     minSpeed: 0.25,
     maxSpeed: 5.0,
     resetSpeed: 1.0,
-    whitelistedSites: ['netflix.com'],
-    showOverlay: true
+    resetShortcut: 'Ctrl+0',
+    // Opt-in model: empty by default - the extension runs on no site until the
+    // user explicitly enables it there via the button below.
+    enabledSites: [],
+    showOverlay: true,
+    overlayDurationMs: 1200
   };
 
   let currentSettings = { ...DEFAULT_SETTINGS };
@@ -24,7 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const maxSpeedInput = document.getElementById('maxSpeed');
   const siteDomainLabel = document.getElementById('siteDomainLabel');
   const siteStatusText = document.getElementById('siteStatusText');
-  const btnToggleSiteWhitelist = document.getElementById('btnToggleSiteWhitelist');
+  const btnToggleSiteEnabled = document.getElementById('btnToggleSiteEnabled');
   const savedIndicator = document.getElementById('savedIndicator');
   const openOptionsLink = document.getElementById('openOptionsLink');
 
@@ -67,12 +71,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function notifyTabsAndBadge() {
-    const isWhitelisted = isSiteWhitelisted(currentDomain);
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
       chrome.runtime.sendMessage({
         action: 'updateSpeed',
-        speed: currentSettings.currentSpeed,
-        isWhitelisted: isWhitelisted
+        speed: currentSettings.currentSpeed
       });
     }
 
@@ -88,21 +90,22 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function isSiteWhitelisted(domain) {
-    return currentSettings.whitelistedSites.some(site => site.trim() && domain.toLowerCase().includes(site.trim().toLowerCase()));
+  function isSiteEnabled(domain) {
+    const lowerDomain = domain.toLowerCase();
+    return currentSettings.enabledSites.some(site => site.trim() && lowerDomain.includes(site.trim().toLowerCase()));
   }
 
   function updateSiteUI() {
     siteDomainLabel.textContent = currentDomain;
-    const whitelisted = isSiteWhitelisted(currentDomain);
-    if (whitelisted) {
-      siteStatusText.textContent = '⛔ Extension Disabled on Site';
-      btnToggleSiteWhitelist.textContent = 'Enable Site';
-      btnToggleSiteWhitelist.className = 'btn-outline';
-    } else {
+    const enabled = isSiteEnabled(currentDomain);
+    if (enabled) {
       siteStatusText.textContent = '⚡ Extension Active';
-      btnToggleSiteWhitelist.textContent = 'Disable Site';
-      btnToggleSiteWhitelist.className = 'btn-outline danger';
+      btnToggleSiteEnabled.textContent = 'Disable Site';
+      btnToggleSiteEnabled.className = 'btn-outline danger';
+    } else {
+      siteStatusText.textContent = '⛔ Extension Disabled on Site';
+      btnToggleSiteEnabled.textContent = 'Enable Site';
+      btnToggleSiteEnabled.className = 'btn-outline';
     }
   }
 
@@ -172,12 +175,12 @@ document.addEventListener('DOMContentLoaded', () => {
     saveSettings();
   });
 
-  btnToggleSiteWhitelist.addEventListener('click', () => {
-    const whitelisted = isSiteWhitelisted(currentDomain);
-    if (whitelisted) {
-      currentSettings.whitelistedSites = currentSettings.whitelistedSites.filter(site => !currentDomain.includes(site.toLowerCase()));
+  btnToggleSiteEnabled.addEventListener('click', () => {
+    const enabled = isSiteEnabled(currentDomain);
+    if (enabled) {
+      currentSettings.enabledSites = currentSettings.enabledSites.filter(site => !currentDomain.toLowerCase().includes(site.toLowerCase()));
     } else {
-      currentSettings.whitelistedSites.push(currentDomain);
+      currentSettings.enabledSites.push(currentDomain);
     }
     updateSiteUI();
     saveSettings();

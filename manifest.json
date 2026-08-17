@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Video Speed Controller",
-  "version": "0.5.0",
-  "description": "Control video playback speed on any website using Ctrl+Arrow Up/Down and Reset shortcuts with step controls, speed limits, whitelisting, and badge updates.",
+  "version": "0.8.0",
+  "description": "Control video playback speed on any website using Ctrl+Arrow Up/Down and Reset shortcuts with step controls, speed limits, opt-in per-site enabling, and badge updates.",
   "permissions": [
     "storage",
     "activeTab"

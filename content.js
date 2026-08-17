@@ -10,7 +10,7 @@ let settings = {
   maxSpeed: 5.0,
   resetSpeed: 1.0,
   resetShortcut: 'Ctrl+0',
-  whitelistedSites: [],
+  enabledSites: [],
   showOverlay: true,
   overlayDurationMs: 1200
 };
@@ -20,10 +20,13 @@ let hudTimer = null;
 // change - the node is created once and reused for the lifetime of the page.
 let hudElement = null;
 
-// Helper to check domain whitelisting
-function isCurrentSiteWhitelisted() {
+// Helper to check per-site opt-in. The extension is OFF by default on every
+// site; it only runs on sites the user has explicitly added via the "Enable
+// Site" button (popup) or the options page. Matching is substring-based (see
+// AGENTS.md) so an entry like "youtube.com" also matches "m.youtube.com".
+function isCurrentSiteEnabled() {
   const host = window.location.hostname.replace(/^www\./, '').toLowerCase();
-  return settings.whitelistedSites.some(site => site.trim() && host.includes(site.trim().toLowerCase()));
+  return settings.enabledSites.some(site => site.trim() && host.includes(site.trim().toLowerCase()));
 }
 
 // Load settings from storage
@@ -34,9 +37,9 @@ function loadSettings() {
       applySpeedToAllVideos(settings.currentSpeed);
 
       // Ping the background page so it can recompute the toolbar badge (it
-      // re-derives speed/whitelist from storage + the active tab's URL, so we
-      // don't need to pass those values here). Only the top frame needs to do
-      // this - on iframe-heavy pages every subframe would otherwise send an
+      // re-derives speed/enabled-state from storage + the active tab's URL, so
+      // we don't need to pass those values here). Only the top frame needs to
+      // do this - on iframe-heavy pages every subframe would otherwise send an
       // identical, redundant message on every settings change.
       if (window.top === window && chrome.runtime && chrome.runtime.sendMessage) {
         chrome.runtime.sendMessage({ action: 'updateBadge' });
@@ -45,18 +48,33 @@ function loadSettings() {
   }
 }
 
-// Listen for storage changes
+// Listen for storage changes. `changes` already carries the new values, so we
+// apply them directly instead of doing a second chrome.storage.sync.get()
+// round trip - this fires on every settings write (including every debounced
+// speed update), so avoiding the extra read matters across many frames/tabs.
 if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'sync') {
-      loadSettings();
+    if (area !== 'sync') return;
+
+    let relevantChange = false;
+    for (const key of Object.keys(changes)) {
+      if (key in settings) {
+        settings[key] = changes[key].newValue;
+        relevantChange = true;
+      }
+    }
+    if (!relevantChange) return;
+
+    applySpeedToAllVideos(settings.currentSpeed);
+    if (window.top === window && chrome.runtime && chrome.runtime.sendMessage) {
+      chrome.runtime.sendMessage({ action: 'updateBadge' });
     }
   });
 }
 
 // Apply playback speed to all <video> tags on page
 function applySpeedToAllVideos(speed) {
-  if (isCurrentSiteWhitelisted() || !settings.enabled) return;
+  if (!isCurrentSiteEnabled() || !settings.enabled) return;
 
   const videos = document.querySelectorAll('video');
   videos.forEach(video => {
@@ -81,10 +99,10 @@ function showSpeedHUD(speed, messageStr) {
   const hud = hudElement;
 
   const isReset = speed === settings.resetSpeed;
-  const isWhitelist = isCurrentSiteWhitelisted();
+  const isEnabled = isCurrentSiteEnabled();
 
-  if (isWhitelist) {
-    hud.innerHTML = `<span class="vsc-hud-icon">⛔</span> Whitelisted Site`;
+  if (!isEnabled) {
+    hud.innerHTML = `<span class="vsc-hud-icon">⛔</span> Site Not Enabled`;
     hud.style.borderColor = '#EF4444';
   } else {
     hud.innerHTML = `<span class="vsc-hud-icon">${isReset ? '↺' : '⚡'}</span> ${speed.toFixed(2)}x Speed`;
@@ -114,7 +132,7 @@ function handleKeyDown(event) {
     return;
   }
 
-  if (isCurrentSiteWhitelisted() || !settings.enabled) {
+  if (!isCurrentSiteEnabled() || !settings.enabled) {
     return;
   }
 
@@ -134,7 +152,7 @@ function handleKeyDown(event) {
     showSpeedHUD(newSpeed);
 
     if (chrome.runtime && chrome.runtime.sendMessage) {
-      chrome.runtime.sendMessage({ action: 'updateSpeed', speed: newSpeed, isWhitelisted: false });
+      chrome.runtime.sendMessage({ action: 'updateSpeed', speed: newSpeed });
     }
   }
 
@@ -152,7 +170,7 @@ function handleKeyDown(event) {
     showSpeedHUD(newSpeed);
 
     if (chrome.runtime && chrome.runtime.sendMessage) {
-      chrome.runtime.sendMessage({ action: 'updateSpeed', speed: newSpeed, isWhitelisted: false });
+      chrome.runtime.sendMessage({ action: 'updateSpeed', speed: newSpeed });
     }
   }
 
@@ -170,7 +188,7 @@ function handleKeyDown(event) {
     showSpeedHUD(resetVal);
 
     if (chrome.runtime && chrome.runtime.sendMessage) {
-      chrome.runtime.sendMessage({ action: 'updateSpeed', speed: resetVal, isWhitelisted: false });
+      chrome.runtime.sendMessage({ action: 'updateSpeed', speed: resetVal });
     }
   }
 }
@@ -198,7 +216,7 @@ function handleKeyDown(event) {
 let isApplyingSpeed = false;
 
 function enforceCurrentSpeed(video) {
-  if (isCurrentSiteWhitelisted() || !settings.enabled) return;
+  if (!isCurrentSiteEnabled() || !settings.enabled) return;
   if (Math.abs(video.playbackRate - settings.currentSpeed) < 0.001) return;
 
   isApplyingSpeed = true;
@@ -213,71 +231,30 @@ function enforceCurrentSpeed(video) {
   }
 }
 
-// --- Video playback-state reporting (drives the toolbar badge visibility) ---
-// The toolbar badge should only be shown while a video is actually playing in the
-// active tab. Presence of a <video> tag isn't enough (e.g. a paused/ended player
-// still counts as "no active video" for badge purposes), so we track play/pause/ended
-// state and forward changes to the background service worker, which owns the
-// per-tab/per-frame aggregation and badge rendering.
-function isAnyVideoPlaying() {
-  const videos = document.querySelectorAll('video');
-  for (const video of videos) {
-    if (!video.paused && !video.ended) return true;
-  }
-  return false;
-}
-
-let lastReportedPlayingState = null;
-let playbackReportTimer = null;
-
-function reportPlaybackState() {
-  const playing = isAnyVideoPlaying();
-  if (playing === lastReportedPlayingState) return;
-  lastReportedPlayingState = playing;
-  if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-    chrome.runtime.sendMessage({ action: 'videoPlaybackState', hasPlayingVideo: playing }, () => {
-      // Swallow "Receiving end does not exist" errors that can happen if the
-      // background worker was momentarily asleep; nothing to act on here.
-      void chrome.runtime.lastError;
-    });
-  }
-}
-
-// Debounce bursts of play/pause/ended events (common on pages with several
-// autoplaying preview videos, e.g. social media feeds) into a single check + message.
-function schedulePlaybackStateReport() {
-  if (playbackReportTimer) clearTimeout(playbackReportTimer);
-  playbackReportTimer = setTimeout(reportPlaybackState, 150);
-}
-
-// Single delegated handler covers both concerns (speed enforcement + playback-state
-// reporting) so we only need one set of listeners instead of two.
+// Single delegated handler enforces speed on every relevant media event. This
+// used to also report video-element presence to the background worker (to
+// drive the toolbar badge) via a debounced videoPresenceState message - that
+// whole subsystem (hasVideoElements/reportVideoPresence, the presence-report
+// debounce, and a 5s safety-net poll) was removed in v0.8.0. The badge is now
+// driven purely by "is this site enabled" (computed in background.js from the
+// tab's URL), not by whether a <video> is present, so content.js no longer
+// needs to track or report presence at all - see AGENTS.md's "Recent changes".
 function handleMediaEvent(event) {
   const video = event.target;
   if (!video || video.tagName !== 'VIDEO') return;
   if (!isApplyingSpeed) enforceCurrentSpeed(video);
-  schedulePlaybackStateReport();
 }
 
 // 'loadstart'/'emptied' fire right as a new source begins loading (where the speed
 // reset happens), 'loadedmetadata'/'durationchange'/'play'/'playing' catch it shortly
-// after, 'ratechange' catches any later override by the page's own player script, and
-// 'pause'/'ended' are needed for playback-state (badge) tracking.
-['loadstart', 'emptied', 'loadedmetadata', 'durationchange', 'play', 'playing', 'pause', 'ended', 'ratechange']
+// after, and 'ratechange' catches any later override by the page's own player script.
+// 'pause'/'ended' were never needed for speed enforcement and stay excluded.
+['loadstart', 'emptied', 'loadedmetadata', 'durationchange', 'play', 'playing', 'ratechange']
   .forEach(evt => document.addEventListener(evt, handleMediaEvent, true));
-
-// Lightweight safety-net poll for playback state only. Removing videos from the DOM
-// mid-playback (some SPAs unmount a video without ever firing 'pause') can't be
-// observed through events alone, and reintroducing a full MutationObserver just for
-// this would undo the performance win above. A rare, cheap poll (page-wide
-// querySelectorAll + a .paused read - no reflow, no layout cost) self-heals that edge
-// case without materially adding to steady-state CPU usage.
-setInterval(reportPlaybackState, 4000);
 
 // Initialization
 document.addEventListener('keydown', handleKeyDown, true);
 loadSettings();
-schedulePlaybackStateReport();
 
 // Messages from popup / background
 if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
